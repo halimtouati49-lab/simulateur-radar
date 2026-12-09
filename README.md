@@ -101,7 +101,8 @@ C(s) = K1·K2 [1 + 1/(Ti s) + Td s/(1 + Td s/a)]     K2 = 0,005 V/tr/min
 - **Ordre et classe** : la MCC a deux pôles, `τe = 0,11 ms` et `τ = 0,19 s`. τ est
   1 760 fois plus grande, le pôle électrique est à 9 300 rad/s, très au-dessus de
   `ωc ≈ 154 rad/s` : sa phase ne pèse que 1° à ωc, donc le système se lit comme un
-  premier ordre `K/(1 + τs)`. L'onglet affiche ces deux valeurs à chaque réglage.
+  premier ordre `K/(1 + τs)`. L'onglet **Analyse** affiche l'ordre, la classe et ces
+  valeurs à chaque réglage.
 - **Plante du 2e ordre** : l'inductance d'induit n'est plus négligée. Le pôle
   électrique `τe = L/R = 0,11 ms` ajoute du retard en haute fréquence : la marge
   de phase perd 1° au réglage nominal, puis 5° vers K1 = 12. La marge devient

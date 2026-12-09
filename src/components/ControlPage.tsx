@@ -534,40 +534,6 @@ export default function ControlPage({ cfg, onChange }: { cfg: ControlConfig; onC
             </p>
             <BodePhase points={bode} margins={margins} />
           </div>
-
-          <div className="card p-3">
-            <h2 className="mb-1 text-sm font-bold">Ordre et classe du système</h2>
-            <dl className="space-y-1 text-[11px]">
-              <div className="flex items-baseline justify-between gap-2">
-                <dt className="text-slate-400">Ordre de la plante</dt>
-                <dd className="font-mono tabular-nums text-slate-700 dark:text-slate-200">2 — pôles τe et τ</dd>
-              </div>
-              <div className="flex items-baseline justify-between gap-2">
-                <dt className="text-slate-400">Ordre équivalent</dt>
-                <dd className="font-mono tabular-nums text-slate-700 dark:text-slate-200">1 — τe négligeable</dd>
-              </div>
-              <div className="flex items-baseline justify-between gap-2">
-                <dt className="text-slate-400">Classe boucle ouverte</dt>
-                <dd className="font-mono tabular-nums text-slate-700 dark:text-slate-200">
-                  {hasIntegral(cfg.mode) ? '1 — un intégrateur' : '0 — pas d’intégrateur'}
-                </dd>
-              </div>
-            </dl>
-            <p className="mt-1 text-[10px] leading-relaxed text-slate-400">
-              La MCC a deux pôles : l’induit (τe = {fr(TAU_E * 1000, 2)} ms) et la mécanique (τ = {fr(TAU, 2)} s). τ est{' '}
-              {fr(TAU / TAU_E, 0)} fois plus grande, donc le pôle électrique est à {fr(1 / TAU_E, 0)} rad/s, loin
-              au-dessus de ωc = {Number.isFinite(margins.wc) ? `${fr(margins.wc, 0)} rad/s` : '—'}. Sa phase ne pèse que{' '}
-              {Number.isFinite(margins.wc)
-                ? `${fr((Math.atan(margins.wc * TAU_E) * 180) / Math.PI, 1)}° à ωc`
-                : 'quelques degrés'}
-              : aux basses fréquences la réponse se lit comme celle d’un premier ordre K/(1 + τs).
-            </p>
-            <p className="mt-1 text-[10px] leading-relaxed text-slate-400">
-              {hasIntegral(cfg.mode)
-                ? 'L’intégrateur du correcteur ajoute un pôle à l’origine : la boucle ouverte est de classe 1, l’erreur statique est nulle et la rampe ne laisse qu’un traînage fini.'
-                : 'Sans intégrateur la boucle ouverte reste de classe 0 : une erreur statique subsiste et le traînage sur rampe est infini.'}
-            </p>
-          </div>
         </div>
 
         <div className="flex flex-col gap-3">

@@ -177,7 +177,7 @@ export default function App() {
         )}
 
         {tab === 'pistes' && <TracksPage snapshot={snap} selectedId={selectedId} onSelect={setSelectedId} />}
-        {tab === 'analyse' && <AnalysisPage config={radar.config} />}
+        {tab === 'analyse' && <AnalysisPage config={radar.config} control={controlCfg} />}
         {tab === 'boucle' && <ControlPage cfg={controlCfg} onChange={setControlCfg} />}
 
         <footer className="mt-6 flex flex-wrap items-center justify-between gap-2 border-t border-slate-200 pt-3 text-[11px] text-slate-400 dark:border-slate-800">

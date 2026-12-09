@@ -1,3 +1,4 @@
+import { TAU, TAU_E, bodeMargins, hasIntegral, type ControlConfig } from '../lib/control';
 import { THREAT_TYPES, detectionProbability, detectionRangeKm, type RadarConfig } from '../lib/radar';
 
 const W = 560;
@@ -132,7 +133,16 @@ function PdChart({ config }: { config: RadarConfig }) {
   );
 }
 
-export default function AnalysisPage({ config }: { config: RadarConfig }) {
+export default function AnalysisPage({ config, control }: { config: RadarConfig; control: ControlConfig }) {
+  const margins = bodeMargins(control);
+  const orderRows: [string, string][] = [
+    ['Correcteur', control.mode],
+    ['Ordre de la plante', '2 — pôles τe et τ'],
+    ['Ordre équivalent', '1 — τe négligeable'],
+    ['Classe boucle ouverte', hasIntegral(control.mode) ? '1 — un intégrateur' : '0 — pas d’intégrateur'],
+    ['Pulsation de coupure', Number.isFinite(margins.wc) ? `${fr(margins.wc, 0)} rad/s` : '—'],
+    ['Marge de phase', Number.isFinite(margins.phaseMargin) ? `${fr(margins.phaseMargin, 1)} °` : '∞'],
+  ];
   const rows: [string, string][] = [
     ['Puissance relative', `${Math.round(config.power * 100)} %`],
     ['Seuil de détection', `${config.thresholdDb} dB`],
@@ -191,6 +201,34 @@ J = facteur de brouillage`}
             Modèle pédagogique : la constante K regroupe la puissance crête, le gain d’antenne, la longueur d’onde et les
             pertes. Le SNR décroît en 1/R⁴ : doubler la distance coûte 12 dB, soit un facteur 16 en puissance. Les portées
             affichées sont indicatives.
+          </p>
+        </div>
+
+        <div className="card p-3">
+          <h2 className="mb-2 text-[11px] font-bold uppercase tracking-wide text-slate-600 dark:text-slate-300">
+            Asservissement — ordre et classe
+          </h2>
+          <dl className="space-y-1.5 text-[11px]">
+            {orderRows.map(([label, value]) => (
+              <div key={label} className="flex items-baseline justify-between gap-2 border-b border-slate-100 pb-1 dark:border-slate-800">
+                <dt className="text-slate-400">{label}</dt>
+                <dd className="font-mono tabular-nums text-slate-700 dark:text-slate-200">{value}</dd>
+              </div>
+            ))}
+          </dl>
+          <p className="mt-2 text-[10px] leading-relaxed text-slate-400">
+            La MCC a deux pôles : l’induit (τe = L/R = {fr(TAU_E * 1000, 2)} ms) et la mécanique (τ = {fr(TAU, 2)} s). τ
+            est {fr(TAU / TAU_E, 0)} fois plus grande : le pôle électrique est à {fr(1 / TAU_E, 0)} rad/s, très au-dessus
+            de ωc. Sa phase ne pèse que{' '}
+            {Number.isFinite(margins.wc)
+              ? `${fr((Math.atan(margins.wc * TAU_E) * 180) / Math.PI, 1)}° à ωc`
+              : 'quelques degrés'}
+            , donc aux basses fréquences la réponse se lit comme celle d’un premier ordre K/(1 + τs).
+          </p>
+          <p className="mt-2 text-[10px] leading-relaxed text-slate-400">
+            {hasIntegral(control.mode)
+              ? 'L’intégrateur du correcteur ajoute un pôle à l’origine : la boucle ouverte est de classe 1, l’erreur statique est nulle et la rampe ne laisse qu’un traînage fini.'
+              : 'Sans intégrateur, en P ou PD, la boucle ouverte reste de classe 0 : une erreur statique subsiste et le traînage sur rampe est infini.'}
           </p>
         </div>
       </div>

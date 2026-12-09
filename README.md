@@ -86,9 +86,9 @@ Modèle de connaissance et correcteur :
 
 ```
 R = 7,73 Ω · L = 0,83 mH · km = 43,8 mN·m/A · J = 3,5·10⁻⁴ kg·m²
-f = 1,6·10⁻³ N·m·s/rad · r = 20 · τe = L/R = 0,11 ms (négligée)
+f = 1,6·10⁻³ N·m·s/rad · r = 20 · τe = L/R = 0,11 ms (prise en compte)
 τm = J/f = 0,22 s · τ = RJ/(Rf + km²) = 0,19 s · K = 586 tr/min par volt
-G(s) = K/(1 + τs)
+G(s) = K/[(1 + τe s)(1 + τs)]   plante du 2e ordre
 C(s) = K1·K2 [1 + 1/(Ti s) + Td s/(1 + Td s/a)]     K2 = 0,005 V/tr/min
 ```
 
@@ -96,10 +96,15 @@ C(s) = K1·K2 [1 + 1/(Ti s) + Td s/(1 + Td s/a)]     K2 = 0,005 V/tr/min
 
 - **Réglage de la maquette** : K1 = 2,000 · Ti = 0,090 s · Td = 0,400 s · a = 4 ·
   consigne 500 tr/min, avec les préréglages P seul, PI, PID et « Instable ».
+- **Plante du 2e ordre** : l'inductance d'induit n'est plus négligée. Le pôle
+  électrique `τe = L/R = 0,11 ms` ajoute du retard en haute fréquence : la marge
+  de phase perd 1° au réglage nominal, puis 5° vers K1 = 12. La marge devient
+  négative dès K1 ≈ 10, contre 12 pour le modèle du 1er ordre du TP1 : la machine
+  réelle décroche un peu plus tôt.
 - **Boucle ouverte** : diagrammes de Bode en gain et en phase de `L(s)`, pulsation
   de coupure `ωc` et marges. La boucle numérique (500 Hz, retard pur de 2 ms) est
   incluse : c'est ce retard qui fait perdre la marge de phase quand K1 monte,
-  puis qui rend la boucle instable (marge négative au-delà de K1 ≈ 12).
+  puis qui rend la boucle instable (marge négative au-delà de K1 ≈ 10).
 - **Réponse temporelle** : échelon de consigne (précision) ou rampe à
   5 000 tr/min/s (erreur de traînage), avec temps de réponse à 5 %.
 - **Mesure réelle** : la vitesse est lue sur un codeur 4096 points/tour,
@@ -141,9 +146,10 @@ trait pointillé, pour voir l'écart.
 - La position des pistes est rafraîchie à chaque écho, avec une traînée ; entre
   deux tours, l'écho affiché est le dernier point détecté.
 - Les portées dépendent des réglages et de la SER ; les valeurs sont indicatives.
-- L'asservissement suit les hypothèses du TP : modèle linéarisé, constante de
-  temps électrique L/R négligée, interface de puissance limitée à ±24 V ; le
-  moteur et la charge sont ceux de la maquette SYNUM 2, transposés à l'antenne.
+- L'asservissement suit les hypothèses du TP : modèle linéarisé, interface de
+  puissance limitée à ±24 V, moteur et charge de la maquette SYNUM 2 transposés à
+  l'antenne. Seule différence : la constante de temps électrique L/R est prise en
+  compte (plante du 2e ordre), alors que le TP1 la néglige.
 - La mesure « codeur » du graphe ne reboucle pas : elle illustre la quantification
   et le bruit, la commande restant calculée sur le modèle continu.
 

@@ -7,8 +7,9 @@
  *    par l'interface de puissance (Um = Ku · Sr) ;
  *  — correcteur PID du SYNUM : actions P (K1·ε), I ((1/Ti)∫ε dt) et D filtrée
  *    (Td·dε/dt avec filtre Td/a), somme multipliée par K2 en V/tr/min ;
- *  — hypothèse du TP1 : la constante de temps électrique L/R est négligée
- *    devant la constante de temps mécanique, d'où une plante du 1er ordre ;
+ *  — plante du 2e ordre : la constante de temps électrique L/R est prise en
+ *    compte devant la constante de temps mécanique, d'où K/[(1 + τe s)(1 + τs)] ;
+ *    le TP1 la négligeait, on la garde ici pour se rapprocher de la machine ;
  *  — lecture en boucle fermée de la précision (ε∞, traînage), de la stabilité
  *    (marges, dépassement, amortissement) et de la rapidité (tr5 %, ω0).
  */
@@ -43,7 +44,7 @@ export const MOTOR: MotorParams = {
 };
 
 const DENOM = MOTOR.r * MOTOR.f + MOTOR.km * MOTOR.km;
-/** Constante de temps électrique L/R (s), négligée dans la simulation. */
+/** Constante de temps électrique L/R (s), prise en compte dans la plante. */
 export const TAU_E = MOTOR.l / MOTOR.r;
 /** Constante de temps mécanique J/f (s). */
 export const TAU_M = MOTOR.j / MOTOR.f;
@@ -110,10 +111,13 @@ export function correctorAt(cfg: ControlConfig, w: number): Cx {
   return { re: kp * re, im: kp * im };
 }
 
-/** Plante G(jω) en tr/min par volt : K/(1 + τp), τ_e négligée. */
+/** Plante G(jω) en tr/min par volt : K/[(1 + τe jω)(1 + τ jω)]. */
 export function plantAt(w: number): Cx {
-  const d = 1 + (w * TAU) * (w * TAU);
-  return { re: GAIN_TRMIN / d, im: (-GAIN_TRMIN * w * TAU) / d };
+  // (1 + jωτe)(1 + jωτ) = 1 − ω²τeτ + jω(τe + τ)
+  const re = 1 - w * w * TAU_E * TAU;
+  const im = w * (TAU_E + TAU);
+  const d = re * re + im * im;
+  return { re: (GAIN_TRMIN * re) / d, im: (-GAIN_TRMIN * im) / d };
 }
 
 /** Boucle ouverte L(jω) = C(jω)·G(jω)·e^(−jω·Td), retard de la boucle numérique inclus. */
@@ -295,13 +299,14 @@ const zetaFromOvershoot = (osPct: number): number => {
 
 /**
  * Réponse temporelle de la boucle de vitesse, échelon ou rampe.
- * Plante réduite (L/R négligée) : dNm/dt = (K·u − Nm)/τ.
+ * Plante du 2e ordre : induit (τe = L/R) puis mécanique (τ), deux lags en
+ * cascade, chacun intégré sous forme exacte (entrée maintenue sur le pas dt).
  */
 export function simulateLoop(cfg: ControlConfig, kind: InputKind = 'step', opts: SimOptions = {}): LoopSim {
   const amplitude = opts.amplitude ?? cfg.c;
   const rate = opts.rate ?? 5000;
   const duration = opts.duration ?? 1.2;
-  const dt = opts.dt ?? 2e-4;
+  const dt = opts.dt ?? 1e-4;
   const steps = Math.max(1, Math.round(duration / dt));
   const stride = Math.max(1, Math.floor(steps / 300));
   const consigne = (t: number) => (kind === 'step' ? amplitude : Math.min(rate * t, 12000));
@@ -325,6 +330,10 @@ export function simulateLoop(cfg: ControlConfig, kind: InputKind = 'step', opts:
   const rnd = mulberry32(0x5eed);
   const measure = (v: number) => Math.round(v / quant) * quant + (rnd() - 0.5) * 2 * quant;
 
+  // deux pôles de la plante : électrique (courant d'induit) puis mécanique
+  const decayElec = Math.exp(-dt / TAU_E);
+  const decayMec = Math.exp(-dt / TAU);
+  let x = 0;
   let y = 0;
   let integral = 0;
   let dFilt = 0;
@@ -369,7 +378,9 @@ export function simulateLoop(cfg: ControlConfig, kind: InputKind = 'step', opts:
     uPipe.push(uHeld);
     const uPlant = uPipe.shift() ?? 0;
 
-    y += ((GAIN_TRMIN * uPlant - y) / TAU) * dt;
+    x = uPlant + (x - uPlant) * decayElec;
+    const ySteady = GAIN_TRMIN * x;
+    y = ySteady + (y - ySteady) * decayMec;
     if (realistic) {
       if (i % measStride === 0) measured = measure(y);
       ideal.push({ t, y });

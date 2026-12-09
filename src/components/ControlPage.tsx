@@ -180,7 +180,7 @@ function BlockDiagram({ cfg }: { cfg: ControlConfig }) {
       </text>
 
       <text x="10" y="192" className="fill-slate-400 dark:fill-slate-500" fontSize={8.5}>
-        Identification TP1 : τe = L/R = {fr(TAU_E * 1000, 2)} ms (négligée) · τm = J/f = {fr(TAU_M, 2)} s · τ = RJ/(Rf + km²) = {fr(TAU, 2)} s
+        Plante du 2e ordre : τe = L/R = {fr(TAU_E * 1000, 2)} ms (prise en compte) · τm = J/f = {fr(TAU_M, 2)} s · τ = RJ/(Rf + km²) = {fr(TAU, 2)} s
       </text>
       <text x="10" y="205" className="fill-slate-400 dark:fill-slate-500" fontSize={8.5}>
         Boucle ouverte : K = {fr(GAIN_TRMIN, 0)} tr/min par volt ({fr(GAIN_RAD, 1)} rad/s par V) · interface ±24 V · boucle numérique à {fr(1 / TAU_DELAY / 1000, 1)} kHz (retard {fr(TAU_DELAY * 1000, 0)} ms) · Kp = K1·K2 = {fr(kp, 3)} V/tr/min
@@ -451,7 +451,8 @@ export default function ControlPage({ cfg, onChange }: { cfg: ControlConfig; onC
         </div>
         <p className="mb-1 text-[11px] text-slate-400">
           Fascicule TP « Automatique continue » (SYNUM 2) transposé à l’antenne : consigne Nc, correcteur PID,
-          interface de puissance, moteur à courant continu et réducteur.
+          interface de puissance, moteur à courant continu et réducteur. La constante de temps électrique L/R
+          n’est pas négligée : la plante est du 2e ordre, comme la machine réelle.
         </p>
         <BlockDiagram cfg={cfg} />
       </div>
@@ -642,6 +643,10 @@ export default function ControlPage({ cfg, onChange }: { cfg: ControlConfig; onC
                   <dd className="font-mono tabular-nums text-slate-700 dark:text-slate-200">
                     {Number.isFinite(margins.gainMargin) ? `${fr(margins.gainMargin, 1)} dB` : '∞'}
                   </dd>
+                </div>
+                <div className="flex items-baseline justify-between gap-2">
+                  <dt className="text-slate-400">Pôle électrique τe</dt>
+                  <dd className="font-mono tabular-nums text-slate-700 dark:text-slate-200">{fr(TAU_E * 1000, 2)} ms</dd>
                 </div>
                 <div className="flex items-baseline justify-between gap-2">
                   <dt className="text-slate-400">Retard de boucle</dt>

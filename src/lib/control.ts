@@ -65,7 +65,12 @@ export const TAU_DELAY = 0.002;
 /** Gain de l'interface de puissance du SYNUM (V par tr/min). */
 export const K2 = 0.005;
 
-export type ControllerMode = 'P' | 'PI' | 'PID';
+export type ControllerMode = 'P' | 'PI' | 'PD' | 'PID';
+
+/** L'action intégrale existe en PI et en PID. */
+export const hasIntegral = (m: ControllerMode): boolean => m === 'PI' || m === 'PID';
+/** L'action dérivée existe en PD et en PID. */
+export const hasDerivative = (m: ControllerMode): boolean => m === 'PD' || m === 'PID';
 
 export interface ControlConfig {
   /** Structure du correcteur. */
@@ -101,8 +106,8 @@ export function correctorAt(cfg: ControlConfig, w: number): Cx {
   const kp = cfg.k1 * K2;
   let re = 1;
   let im = 0;
-  if (cfg.mode !== 'P' && cfg.ti > 0) im -= 1 / (omega * cfg.ti);
-  if (cfg.mode === 'PID' && cfg.td > 0 && cfg.a > 0) {
+  if (hasIntegral(cfg.mode) && cfg.ti > 0) im -= 1 / (omega * cfg.ti);
+  if (hasDerivative(cfg.mode) && cfg.td > 0 && cfg.a > 0) {
     const u = (omega * cfg.td) / cfg.a;
     const v = omega * cfg.td;
     re += (v * u) / (1 + u * u);
@@ -349,17 +354,17 @@ export function simulateLoop(cfg: ControlConfig, kind: InputKind = 'step', opts:
       u = cfg.k1 * K2 * e;
     } else {
       const iTerm = cfg.ti > 0 ? integral / cfg.ti : 0;
-      const dTerm = cfg.mode === 'PID' && cfg.td > 0 ? dFilt : 0;
+      const dTerm = hasDerivative(cfg.mode) && cfg.td > 0 ? dFilt : 0;
       u = cfg.k1 * K2 * (e + iTerm + dTerm);
     }
     const uSat = clamp(u, -U_MAX, U_MAX);
 
-    if (cfg.mode !== 'P' && cfg.ti > 0) {
+    if (hasIntegral(cfg.mode) && cfg.ti > 0) {
       // anti-emballement : on n'intègre pas quand la commande sature dans le sens de l'erreur
       const blocked = (uSat >= U_MAX && e > 0) || (uSat <= -U_MAX && e < 0);
       if (!blocked) integral += e * stepDt;
     }
-    if (cfg.mode === 'PID' && cfg.td > 0) {
+    if (hasDerivative(cfg.mode) && cfg.td > 0) {
       const tauD = cfg.td / Math.max(cfg.a, 1);
       const alpha = Math.min(1, stepDt / Math.max(tauD, 1e-9));
       dFilt += (dTd - dFilt) * alpha;
@@ -373,7 +378,7 @@ export function simulateLoop(cfg: ControlConfig, kind: InputKind = 'step', opts:
     const c = consigne(t);
 
     const e = c - y;
-    const dTd = cfg.mode === 'PID' && cfg.td > 0 ? (cfg.td * (e - ePrev)) / dt : 0;
+    const dTd = hasDerivative(cfg.mode) && cfg.td > 0 ? (cfg.td * (e - ePrev)) / dt : 0;
     uHeld = command(e, dt, dTd);
     uPipe.push(uHeld);
     const uPlant = uPipe.shift() ?? 0;
@@ -405,7 +410,8 @@ export function simulateLoop(cfg: ControlConfig, kind: InputKind = 'step', opts:
   // gain et erreur statiques théoriques : l'action intégrale annule l'écart,
   // un correcteur P seul laisse 1/(1 + K1·K2·K) — indépendant de la durée simulée.
   const loopGain = cfg.k1 * K2 * GAIN_TRMIN;
-  const staticGain = cfg.mode === 'P' ? loopGain / (1 + loopGain) : 1;
+  // sans intégrateur (P ou PD) la boucle fermée garde une erreur statique
+  const staticGain = hasIntegral(cfg.mode) ? 1 : loopGain / (1 + loopGain);
   const staticErrorPct = divergent ? 100 : Math.max(0, (1 - staticGain) * 100);
 
   let overshootPct = 0;
@@ -495,7 +501,7 @@ export function k1ForPrecision(limitPct = 1): number {
 
 /** Erreur de traînage théorique sur une rampe (tr/min) : ∞ avec un correcteur P. */
 export function rampLagTheory(cfg: ControlConfig, rate = 5000): number {
-  if (cfg.mode === 'P' || cfg.ti <= 0) return Infinity;
+  if (!hasIntegral(cfg.mode) || cfg.ti <= 0) return Infinity;
   return (rate * cfg.ti) / (cfg.k1 * K2 * GAIN_TRMIN);
 }
 
@@ -549,7 +555,7 @@ export function evaluateCriteria(metrics: LoopMetrics, margins: Margins, impact:
       effect: precisionOk
         ? 'distance et azimut restent justes'
         : `distance faussée de ${fmt(impact.rangePct, 0)} %, azimut décalé de ${fmt(impact.azBiasDeg, 0)}°`,
-      hint: precisionOk ? '' : 'P seul ne peut pas annuler l’écart : passez en PI ou PID.',
+      hint: precisionOk ? '' : 'P ou PD ne peut pas annuler l’écart : passez en PI ou PID.',
     },
     {
       key: 'stabilite',

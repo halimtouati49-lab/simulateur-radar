@@ -11,6 +11,8 @@ import {
   TAU_M,
   bodeMargins,
   evaluateCriteria,
+  hasDerivative,
+  hasIntegral,
   k1ForPrecision,
   openLoopBode,
   rampLagTheory,
@@ -29,7 +31,8 @@ const fr = (v: number, d = 1): string => (Number.isFinite(v) ? v.toFixed(d).repl
 
 const PRESETS: { label: string; cfg: ControlConfig; hint: string }[] = [
   { label: 'P seul', cfg: { mode: 'P', k1: 2, ti: 0.09, td: 0, a: 4, c: 500 }, hint: 'rapide mais erreur statique' },
-  { label: 'PI', cfg: { mode: 'PI', k1: 2, ti: 0.09, td: 0, a: 4, c: 500 }, hint: 'annule l’erreur statique' },
+  { label: 'PI', cfg: { mode: 'PI', k1: 2, ti: 0.09, td: 0, a: 4, c: 500 }, hint: 'annule l’erreur statique mais dépassement' },
+  { label: 'PD', cfg: { mode: 'PD', k1: 2, ti: 0.09, td: 0.4, a: 4, c: 500 }, hint: 'amortit sans annuler l’erreur statique' },
   { label: 'PID', cfg: { ...DEFAULT_CONTROL }, hint: 'réglage de l’écran D_Syn' },
   { label: 'Instable', cfg: { ...DEFAULT_CONTROL, k1: 15 }, hint: 'K1 trop grand : l’antenne oscille' },
 ];
@@ -531,6 +534,40 @@ export default function ControlPage({ cfg, onChange }: { cfg: ControlConfig; onC
             </p>
             <BodePhase points={bode} margins={margins} />
           </div>
+
+          <div className="card p-3">
+            <h2 className="mb-1 text-sm font-bold">Ordre et classe du système</h2>
+            <dl className="space-y-1 text-[11px]">
+              <div className="flex items-baseline justify-between gap-2">
+                <dt className="text-slate-400">Ordre de la plante</dt>
+                <dd className="font-mono tabular-nums text-slate-700 dark:text-slate-200">2 — pôles τe et τ</dd>
+              </div>
+              <div className="flex items-baseline justify-between gap-2">
+                <dt className="text-slate-400">Ordre équivalent</dt>
+                <dd className="font-mono tabular-nums text-slate-700 dark:text-slate-200">1 — τe négligeable</dd>
+              </div>
+              <div className="flex items-baseline justify-between gap-2">
+                <dt className="text-slate-400">Classe boucle ouverte</dt>
+                <dd className="font-mono tabular-nums text-slate-700 dark:text-slate-200">
+                  {hasIntegral(cfg.mode) ? '1 — un intégrateur' : '0 — pas d’intégrateur'}
+                </dd>
+              </div>
+            </dl>
+            <p className="mt-1 text-[10px] leading-relaxed text-slate-400">
+              La MCC a deux pôles : l’induit (τe = {fr(TAU_E * 1000, 2)} ms) et la mécanique (τ = {fr(TAU, 2)} s). τ est{' '}
+              {fr(TAU / TAU_E, 0)} fois plus grande, donc le pôle électrique est à {fr(1 / TAU_E, 0)} rad/s, loin
+              au-dessus de ωc = {Number.isFinite(margins.wc) ? `${fr(margins.wc, 0)} rad/s` : '—'}. Sa phase ne pèse que{' '}
+              {Number.isFinite(margins.wc)
+                ? `${fr((Math.atan(margins.wc * TAU_E) * 180) / Math.PI, 1)}° à ωc`
+                : 'quelques degrés'}
+              : aux basses fréquences la réponse se lit comme celle d’un premier ordre K/(1 + τs).
+            </p>
+            <p className="mt-1 text-[10px] leading-relaxed text-slate-400">
+              {hasIntegral(cfg.mode)
+                ? 'L’intégrateur du correcteur ajoute un pôle à l’origine : la boucle ouverte est de classe 1, l’erreur statique est nulle et la rampe ne laisse qu’un traînage fini.'
+                : 'Sans intégrateur la boucle ouverte reste de classe 0 : une erreur statique subsiste et le traînage sur rampe est infini.'}
+            </p>
+          </div>
         </div>
 
         <div className="flex flex-col gap-3">
@@ -549,10 +586,10 @@ export default function ControlPage({ cfg, onChange }: { cfg: ControlConfig; onC
             </p>
             <div className="space-y-2">
               <GainSlider label="K1 — gain proportionnel" value={cfg.k1} min={0.1} max={20} step={0.1} onChange={set('k1')} />
-              {cfg.mode !== 'P' ? (
+              {hasIntegral(cfg.mode) ? (
                 <GainSlider label="Ti — temps d’intégration" value={cfg.ti} min={0.02} max={2} step={0.01} unit="s" onChange={set('ti')} />
               ) : null}
-              {cfg.mode === 'PID' ? (
+              {hasDerivative(cfg.mode) ? (
                 <>
                   <GainSlider label="Td — temps de dérivation" value={cfg.td} min={0} max={1} step={0.02} unit="s" onChange={set('td')} />
                   <GainSlider label="a — filtre de la dérivée" value={cfg.a} min={1} max={20} step={1} onChange={set('a')} />
